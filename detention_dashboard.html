@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Detention Pond Quick Calculation Dashboard</title>
+  <!-- Plotly CDN -->
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f5f5;
+    }
+    header {
+      background: #1e3a8a;
+      color: white;
+      padding: 16px 24px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+    header p {
+      margin: 4px 0 0 0;
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+    main {
+      padding: 16px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+    }
+    .control-group {
+      margin-bottom: 16px;
+    }
+    .control-group label {
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 0.9rem;
+      background: #f9fafb;
+    }
+    .slider-group {
+      margin-bottom: 14px;
+    }
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 2px;
+    }
+    .slider-label-row span.value {
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+    }
+    .outputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .output-box {
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #eff6ff;
+    }
+    .output-box h3 {
+      margin: 0 0 4px 0;
+      font-size: 0.95rem;
+      color: #1e3a8a;
+    }
+    .output-box p {
+      margin: 0;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #6b7280;
+      margin-top: 12px;
+      padding-bottom: 12px;
+    }
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <subheader>
+    <h1>Detention Pond Quick Calculation Dashboard</h1>
+    <subheader>Collis Whitfield, Christian Garcia</subheader>
+    <p>
+      Explore how drainage area, land use, and design storm affect peak runoff
+      (Rational Method) and required detention storage.
+    </p>
+  </header>
+
+  <main>
+    <div class="layout">
+      <!-- Controls -->
+      <section class="card">
+        <h2>1. Set Site &amp; Storm Parameters</h2>
+
+        <!-- Land Use Dropdown -->
+        <div class="control-group">
+          <label for="landuseSelect">Land Use (sets default runoff coefficient C)</label>
+          <select id="landuseSelect">
+            <option value="0.30">Low-density residential (C ≈ 0.30)</option>
+            <option value="0.50">Medium-density residential (C ≈ 0.50)</option>
+            <option value="0.70" selected>High-density / commercial (C ≈ 0.70)</option>
+            <option value="0.85">Downtown / heavy commercial (C ≈ 0.85)</option>
+            <option value="0.40">Parks / open space (C ≈ 0.40)</option>
+          </select>
+        </div>
+
+        <!-- Drainage Area -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="areaSlider">Drainage Area A (acres)</label>
+            <span class="value" id="areaValue"></span>
+          </div>
+          <input
+            type="range"
+            id="areaSlider"
+            min="1"
+            max="200"
+            step="1"
+            value="25"
+          />
+        </div>
+
+        <!-- Runoff Coefficient -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="cSlider">Runoff Coefficient C (-)</label>
+            <span class="value" id="cValue"></span>
+          </div>
+          <input
+            type="range"
+            id="cSlider"
+            min="0.20"
+            max="0.95"
+            step="0.01"
+            value="0.70"
+          />
+          <p style="font-size:0.75rem; color:#6b7280; margin-top:4px;">
+            The dropdown sets a default C value based on land use, but you can
+            manually adjust this slider if needed.
+          </p>
+        </div>
+
+        <!-- Rainfall Intensity -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="intensitySlider">Rainfall Intensity i (in/hr)</label>
+            <span class="value" id="intensityValue"></span>
+          </div>
+          <input
+            type="range"
+            id="intensitySlider"
+            min="1"
+            max="10"
+            step="0.1"
+            value="3.0"
+          />
+        </div>
+
+        <!-- Detention Time -->
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="timeSlider">Detention Drawdown Time t<sub>d</sub> (hours)</label>
+            <span class="value" id="timeValue"></span>
+          </div>
+          <input
+            type="range"
+            id="timeSlider"
+            min="1"
+            max="24"
+            step="1"
+            value="8"
+          />
+        </div>
+
+        <p style="font-size:0.8rem; color:#4b5563; margin-top:8px;">
+          Note: This is a simplified conceptual tool for classroom use, not a replacement
+          for local stormwater design standards or detailed modeling.
+        </p>
+      </section>
+
+      <!-- Outputs and Plot -->
+      <section class="card">
+        <h2>2. Results</h2>
+        <div class="outputs">
+          <div class="output-box">
+            <h3>Peak Runoff Q</h3>
+            <p id="qValue">–</p>
+            <small>cubic feet per second (cfs)</small>
+          </div>
+          <div class="output-box">
+            <h3>Storage Volume V</h3>
+            <p id="vAcreFtValue">–</p>
+            <small>acre-feet</small>
+          </div>
+          <div class="output-box">
+            <h3>Storage Volume</h3>
+            <p id="vCubicFtValue">–</p>
+            <small>cubic feet</small>
+          </div>
+        </div>
+
+        <div id="plot" style="margin-top:16px; height:350px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    CE374U2 – Smart Water Infrastructure | Detention Pond Quick Planner (Teaching Tool)
+  </footer>
+
+  <script>
+    // Get elements
+    const areaSlider = document.getElementById("areaSlider");
+    const cSlider = document.getElementById("cSlider");
+    const intensitySlider = document.getElementById("intensitySlider");
+    const timeSlider = document.getElementById("timeSlider");
+    const landuseSelect = document.getElementById("landuseSelect");
+
+    const areaValue = document.getElementById("areaValue");
+    const cValue = document.getElementById("cValue");
+    const intensityValue = document.getElementById("intensityValue");
+    const timeValue = document.getElementById("timeValue");
+
+    const qValue = document.getElementById("qValue");
+    const vAcreFtValue = document.getElementById("vAcreFtValue");
+    const vCubicFtValue = document.getElementById("vCubicFtValue");
+
+    function formatNumber(num, decimals = 2) {
+      return Number(num).toLocaleString(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function updateDashboard() {
+      const A = parseFloat(areaSlider.value);        // acres
+      const C = parseFloat(cSlider.value);          // -
+      const i = parseFloat(intensitySlider.value);  // in/hr
+      const td = parseFloat(timeSlider.value);      // hours
+
+      // Show slider values
+      areaValue.textContent = `${A.toFixed(0)} ac`;
+      cValue.textContent = C.toFixed(2);
+      intensityValue.textContent = `${i.toFixed(1)} in/hr`;
+      timeValue.textContent = `${td.toFixed(0)} hr`;
+
+      // Rational method: Q = C i A (approx, A in acres, i in in/hr --> Q in cfs)
+      const Q = C * i * A;                // cfs (simplified classroom assumption)
+
+      // Very simplified detention volume estimate:
+      // V (cubic ft) = Q (cfs) * td (hr) * 3600 (s/hr)
+      const V_cuft = Q * td * 3600;
+      // Convert to acre-ft: 1 acre-ft = 43560 ft^3
+      const V_acreft = V_cuft / 43560;
+
+      // Update numeric outputs
+      qValue.textContent = `${formatNumber(Q, 2)} cfs`;
+      vCubicFtValue.textContent = `${formatNumber(V_cuft, 0)} ft³`;
+      vAcreFtValue.textContent = `${formatNumber(V_acreft, 2)} ac-ft`;
+
+      // Update plot
+      const x = ["Peak Flow Q (cfs)", "Storage V (ac-ft)"];
+      const y = [Q, V_acreft];
+
+      const data = [
+        {
+          x: x,
+          y: y,
+          type: "bar",
+          text: y.map(val => formatNumber(val, 2)),
+          textposition: "auto"
+        }
+      ];
+
+      const layout = {
+        margin: { t: 30, r: 10, b: 50, l: 50 },
+        yaxis: { title: "Magnitude" },
+        xaxis: { title: "" }
+      };
+
+      Plotly.newPlot("plot", data, layout, { responsive: true });
+    }
+
+    // When land use changes, sync C slider and update
+    landuseSelect.addEventListener("change", () => {
+      cSlider.value = landuseSelect.value;
+      updateDashboard();
+    });
+
+    // Attach listeners
+    [areaSlider, cSlider, intensitySlider, timeSlider].forEach(slider => {
+      slider.addEventListener("input", updateDashboard);
+    });
+
+    // Initial sync: set C slider from dropdown
+    cSlider.value = landuseSelect.value;
+
+    // Initial draw
+    updateDashboard();
+  </script>
+</body>
+</html>
